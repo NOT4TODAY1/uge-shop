@@ -4,3 +4,4 @@ Jinja2==3.1.6
 requests==2.34.2
 PyYAML==6.0.5
 urllib3==2.8.1
+gunicorn==27.0.1

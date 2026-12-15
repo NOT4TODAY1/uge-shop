@@ -2,24 +2,85 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: uge-shop
+  namespace: uge-shop
+  labels:
+    app: uge-shop
 spec:
-  replicas: 2
+  replicas: 1
   selector:
-    matchLabels: {app: uge-shop}
+    matchLabels:
+      app: uge-shop
   template:
     metadata:
-      labels: {app: uge-shop}
+      labels:
+        app: uge-shop
     spec:
-      hostNetwork: true
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: web
-          image: registry.example/uge-shop:latest
-          ports: [{containerPort: 5000}]
-          securityContext:
-            privileged: true
+          image: not4today/uge-shop@sha256:c7e601e428ee4bcb6ff29590ba019ebc8fc3e70a4cd5b67bbf1beaacae5feded
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 5000
           env:
-            - name: PAYMENT_API_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: uge-shop-secrets
-                  key: PAYMENT_API_TOKEN
+            - name: DB_PATH
+              value: /data/shop.db
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: secrets
+              mountPath: /run/secrets
+              readOnly: true
+            - name: database
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+      volumes:
+        - name: secrets
+          secret:
+            secretName: uge-shop-secrets
+            optional: true
+        - name: database
+          persistentVolumeClaim:
+            claimName: uge-shop-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

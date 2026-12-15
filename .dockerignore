@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+__pycache__
+*.py[cod]
+.venv
+tp3-venv
+tp3-app-venv
+evidence
+tests
+*.log

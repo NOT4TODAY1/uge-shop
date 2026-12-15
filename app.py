@@ -4,14 +4,32 @@ import os
 import sqlite3
 import requests
 
+from pathlib import Path
 from flask import Flask, request, jsonify
 from werkzeug.security import generate_password_hash
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY")
-PAYMENT_API_TOKEN = os.environ.get("PAYMENT_API_TOKEN")
 
-DB = "shop.db"
+
+def read_secret(name, required=False):
+    """Read a Kubernetes-mounted secret, with environment fallback."""
+    secret_file = Path("/run/secrets") / name
+
+    if secret_file.is_file():
+        value = secret_file.read_text(encoding="utf-8").strip()
+    else:
+        value = os.environ.get(name)
+
+    if required and not value:
+        raise RuntimeError(f"Required secret {name} is missing")
+
+    return value
+
+
+app.config["SECRET_KEY"] = read_secret("FLASK_SECRET_KEY", required=True)
+PAYMENT_API_TOKEN = read_secret("PAYMENT_API_TOKEN")
+
+DB = os.environ.get("DB_PATH", "shop.db")
 
 
 def db():
@@ -65,5 +83,10 @@ def pay():
     return r.text, r.status_code
 
 
+@app.route("/health")
+def health():
+    return {"status": "healthy"}, 200
+
+
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(host="0.0.0.0", port=5000, debug=False)
