@@ -1,3 +1,4 @@
+import os
 """uge-shop - a deliberately insecure Flask service for the TP3 DevSecOps lab.
 DO NOT DEPLOY. Every flaw here is intentional and documented in the teacher solution."""
 import hashlib
@@ -7,7 +8,7 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "dev-secret-change-me"
-PAYMENT_API_TOKEN = "REDACTED"
+PAYMENT_API_TOKEN = os.environ.get("PAYMENT_API_TOKEN")
 
 DB = "shop.db"
 

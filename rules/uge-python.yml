@@ -1,0 +1,9 @@
+# TP3 Part B - write your Semgrep rules here. One example is given; add at least four more
+# (string-built SQL, weak password hash, TLS verification disabled, hard-coded secrets, Flask debug).
+rules:
+  - id: flask-debug-enabled
+    languages: [python]
+    severity: WARNING
+    message: Flask debug mode exposes an interactive debugger — never in production.
+    metadata: {cwe: "CWE-489", owasp: "A02:2025 Security Misconfiguration"}
+    pattern: $APP.run(..., debug=True, ...)

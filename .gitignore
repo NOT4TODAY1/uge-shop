@@ -1,0 +1,14 @@
+
+# Local secrets
+.env
+.env.*
+!.env.example
+config.ini
+*.key
+*.pem
+secrets.yaml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
