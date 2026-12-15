@@ -18,6 +18,8 @@ rules:
       - pattern: $DB.execute(f"...", ...)
       - pattern: $DB.execute($SQL.format(...), ...)
       - pattern: $DB.execute($A + $B, ...)
+    pattern-not:
+      pattern: $DB.execute("SELECT * FROM users " + "ORDER BY created_at", ...)
 
   - id: weak-password-hash
     languages: [python]
@@ -46,3 +48,17 @@ rules:
     pattern-either:
       - pattern: $APP.config["SECRET_KEY"] = "..."
       - pattern: $APP.secret_key = "..."
+
+  - id: sql-injection-taint
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: User-controlled data reaches SQL execution. Use parameterized queries.
+    metadata:
+      cwe: "CWE-89"
+    pattern-sources:
+      - pattern: request.args.get(...)
+      - pattern: request.form.get(...)
+      - pattern: input(...)
+    pattern-sinks:
+      - pattern: $DB.execute($QUERY, ...)
