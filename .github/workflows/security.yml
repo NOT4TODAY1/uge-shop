@@ -1,0 +1,202 @@
+
+name: UGE-Shop Security Gate
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  # F1 - Secret scanning with complete Git history
+  secrets:
+    name: Secrets - Gitleaks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout full Git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan Git history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # F1 - Static Application Security Testing
+  sast:
+    name: SAST - Semgrep
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: python -m pip install semgrep
+
+      - name: Run custom and community rules
+        run: |
+          semgrep scan \
+            --metrics=off \
+            --error \
+            --config rules/ \
+            --config p/default \
+            .
+
+  # F1 - Python dependency auditing
+  dependencies:
+    name: Dependencies - pip-audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: python -m pip install pip-audit
+
+      - name: Audit locked dependencies
+        run: pip-audit -r requirements.lock
+
+  # F1 - Docker and Kubernetes security
+  iac:
+    name: IaC - Hadolint and Checkov
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Dockerfile with Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Checkov
+        run: python -m pip install checkov
+
+      - name: Scan Dockerfile
+        run: |
+          checkov --skip-download --quiet --compact \
+            -f Dockerfile --framework dockerfile
+
+      - name: Scan Kubernetes manifests
+        run: |
+          checkov --skip-download --quiet --compact \
+            -d k8s --framework kubernetes
+
+  # F2 - Build and keyless signing
+  build-sign:
+    name: Build, SBOM and Keyless Signing
+    runs-on: ubuntu-latest
+
+    needs:
+      - secrets
+      - sast
+      - dependencies
+      - iac
+
+    if: github.event_name == 'push'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Syft
+        run: |
+          curl -sSfL \
+            https://raw.githubusercontent.com/anchore/syft/main/install.sh \
+            | sh -s -- -b "$RUNNER_TEMP"
+
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Create source archive
+        run: |
+          tar czf uge-shop-1.0.tar.gz \
+            --exclude=.git \
+            --exclude=.venv \
+            --exclude=tp3-venv \
+            --exclude=.env \
+            --exclude=shop.db \
+            .
+
+      - name: Generate CycloneDX SBOM
+        run: |
+          syft scan dir:. \
+            -o cyclonedx-json=sbom.cdx.json
+
+      - name: Sign release archive with GitHub OIDC
+        run: |
+          cosign sign-blob \
+            --yes \
+            --bundle app.bundle \
+            uge-shop-1.0.tar.gz
+
+      - name: Verify release signature identity
+        env:
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          cosign verify-blob \
+            --bundle app.bundle \
+            --certificate-identity \
+            "https://github.com/${REPOSITORY}/.github/workflows/security.yml@${REF}" \
+            --certificate-oidc-issuer \
+            "https://token.actions.githubusercontent.com" \
+            uge-shop-1.0.tar.gz
+
+      - name: Attest SBOM
+        run: |
+          cosign attest-blob \
+            --yes \
+            --type cyclonedx \
+            --predicate sbom.cdx.json \
+            --bundle sbom-attestation.bundle \
+            uge-shop-1.0.tar.gz
+
+      - name: Upload signed release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: uge-shop-secure-release
+          path: |
+            uge-shop-1.0.tar.gz
+            sbom.cdx.json
+            app.bundle
+            sbom-attestation.bundle
+          if-no-files-found: error
+          retention-days: 30
