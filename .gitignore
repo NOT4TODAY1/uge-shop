@@ -12,3 +12,9 @@ secrets.yaml
 __pycache__/
 *.pyc
 .venv/
+
+# Local SQLite databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
