@@ -61,4 +61,6 @@ rules:
       - pattern: request.form.get(...)
       - pattern: input(...)
     pattern-sinks:
-      - pattern: $DB.execute($QUERY, ...)
+      - patterns:
+          - pattern: $DB.execute($QUERY, ...)
+          - focus-metavariable: $QUERY
