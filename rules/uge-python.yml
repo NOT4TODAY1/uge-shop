@@ -5,6 +5,7 @@ rules:
     message: Flask debug mode must be disabled.
     metadata:
       cwe: "CWE-489"
+      owasp: "A02:2025 - Security Misconfiguration"
     pattern: $APP.run(..., debug=True, ...)
 
   - id: string-built-sql
@@ -13,6 +14,7 @@ rules:
     message: Use parameterized SQL queries.
     metadata:
       cwe: "CWE-89"
+      owasp: "A05:2025 - Injection"
     pattern-either:
       - pattern: $DB.execute($SQL % $ARGS, ...)
       - pattern: $DB.execute(f"...", ...)
@@ -27,6 +29,7 @@ rules:
     message: Use a secure password hashing function.
     metadata:
       cwe: "CWE-916"
+      owasp: "A04:2025 - Cryptographic Failures"
     pattern-either:
       - pattern: hashlib.md5(...)
       - pattern: hashlib.sha1(...)
@@ -37,6 +40,7 @@ rules:
     message: TLS certificate verification must remain enabled.
     metadata:
       cwe: "CWE-295"
+      owasp: "A04:2025 - Cryptographic Failures"
     pattern: requests.$METHOD(..., verify=False, ...)
 
   - id: hardcoded-flask-secret
@@ -45,6 +49,7 @@ rules:
     message: Load the Flask secret key from the environment.
     metadata:
       cwe: "CWE-798"
+      owasp: "A07:2025 - Authentication Failures"
     pattern-either:
       - pattern: $APP.config["SECRET_KEY"] = "..."
       - pattern: $APP.secret_key = "..."
@@ -56,6 +61,7 @@ rules:
     message: User-controlled data reaches SQL execution. Use parameterized queries.
     metadata:
       cwe: "CWE-89"
+      owasp: "A05:2025 - Injection"
     pattern-sources:
       - pattern: request.args.get(...)
       - pattern: request.form.get(...)
