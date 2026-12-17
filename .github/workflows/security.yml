@@ -169,13 +169,9 @@ jobs:
 
       - name: Create source archive
         run: |
-          tar czf uge-shop-1.0.tar.gz \
-            --exclude=.git \
-            --exclude=.venv \
-            --exclude=tp3-venv \
-            --exclude=.env \
-            --exclude=shop.db \
-            .
+          git archive --format=tar.gz \
+            --prefix=uge-shop/ \
+            --output=uge-shop-1.0.tar.gz HEAD
 
       - name: Generate CycloneDX SBOM
         run: |
